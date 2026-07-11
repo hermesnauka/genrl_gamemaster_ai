@@ -1,0 +1,14 @@
+{
+  "name": "gateway-node",
+  "version": "1.0.0",
+  "description": "GenRL GameMaster AI - Node.js BFF gateway (Express + ws) proxying REST to orchestrator-py and re-broadcasting SSE run events as WebSocket messages.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.18.0"
+  }
+}

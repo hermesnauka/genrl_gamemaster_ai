@@ -1,0 +1,17 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: sim-service-java
+
+sim:
+  grid:
+    width: 15
+    height: 11
+  max-steps-default: 500
+
+logging:
+  level:
+    root: INFO
+    com.genrl.gamemaster.sim: INFO
