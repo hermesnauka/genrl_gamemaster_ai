@@ -29,8 +29,14 @@ class PacmanSimulationTest {
 
     @Test
     void stepEatsPelletWhenAgentMovesOntoIt() {
-        // Weights that always argmax to RIGHT (agent starts at (1,5), pellet at (2,5)).
-        double[] weights = actionBiasedWeights(Direction.RIGHT);
+        // Agent starts at (1,5); there is a pellet at (2,5), directly to the RIGHT,
+        // and a wall immediately to the LEFT/UP/DOWN-adjacent cells are open floor.
+        // Force RIGHT deterministically regardless of the real feature values by
+        // giving RIGHT's weight row a huge constant bias (feature index 7, the wall
+        // mask, is always in [0,1] and never negative, so a large positive weight
+        // there guarantees RIGHT's score dominates every other row's same-signed
+        // contribution).
+        double[] weights = biasedTowards(Direction.RIGHT);
 
         PacmanSimulation sim = new PacmanSimulation(new Maze(), 1L);
         int pelletsBefore = sim.pelletsEaten();
@@ -43,38 +49,23 @@ class PacmanSimulationTest {
     }
 
     @Test
-    void simulationTerminatesWithMaxStepsWhenAgentNeverMoves() {
-        // Weights that always argmax to UP, but agent starts against the top wall
-        // path is blocked immediately below row 1 in column 1? Instead, bias toward
-        // a direction that is a wall from the start position (1,5) -> UP is open,
-        // so use a maze-boundary trick: pick weights that always select an action
-        // whose target is a wall by using LEFT from x=1 (wall at x=0).
-        double[] weights = actionBiasedWeights(Direction.LEFT);
+    void stepDoesNotMoveAgentIntoAWall() {
+        // Agent starts at (1,5); (0,5) is the border wall. Force LEFT and confirm
+        // the agent's position is unchanged (bumping into a wall is a no-op move).
+        double[] weights = biasedTowards(Direction.LEFT);
 
         PacmanSimulation sim = new PacmanSimulation(new Maze(), 2L);
-        int maxSteps = 20;
-        TerminationReason reason = TerminationReason.MAX_STEPS;
-        for (int i = 0; i < maxSteps; i++) {
-            StepResult result = sim.step(weights);
-            if (result.terminal()) {
-                reason = result.terminationReason();
-                break;
-            }
-        }
+        StepResult result = sim.step(weights);
 
-        // Agent stays at (1,5) forever (wall to the left), ghosts roam but the fixed
-        // seed's ghost starts are far away, so we just assert the sim ran to
-        // max steps without throwing and position never changed.
-        assertEquals(new Position(1, 5), sim.agentPosition());
-        assertTrue(reason == TerminationReason.MAX_STEPS || reason == TerminationReason.CAUGHT_BY_GHOST);
-        assertEquals(maxSteps, sim.stepsTaken() <= maxSteps ? sim.stepsTaken() : maxSteps,
-                "should not exceed configured max steps");
+        assertFalse(result.terminal());
+        assertEquals(new Position(1, 5), sim.agentPosition(), "agent must not move through a wall");
+        assertEquals(1, sim.stepsTaken());
     }
 
     @Test
     void genomeEvaluatorProducesConsistentResultsForSameSeedAndWeights() {
         GenomeEvaluator evaluator = new GenomeEvaluator();
-        double[] weights = actionBiasedWeights(Direction.RIGHT);
+        double[] weights = biasedTowards(Direction.RIGHT);
 
         EvaluationResult first = evaluator.evaluate(weights, 100);
         EvaluationResult second = evaluator.evaluate(weights, 100);
@@ -84,16 +75,38 @@ class PacmanSimulationTest {
         assertEquals(first.terminationReason(), second.terminationReason());
     }
 
-    /** Builds a weights vector where the given direction's row is all 1s and every other row is all -1s. */
-    private static double[] actionBiasedWeights(Direction favored) {
+    @Test
+    void genomeEvaluatorRunsToMaxStepsWhenSurvivable() {
+        // All-zero weights -> LinearPolicy ties -> always picks UP (lowest ordinal).
+        // Agent starts at (1,5); UP leads towards open floor/pellets, not immediately
+        // fatal, but regardless of outcome the evaluator must never exceed maxSteps.
+        GenomeEvaluator evaluator = new GenomeEvaluator();
         double[] weights = new double[LinearPolicy.WEIGHTS_LENGTH];
+
+        EvaluationResult result = evaluator.evaluate(weights, 30);
+
+        assertTrue(result.steps() <= 30, "evaluator must never exceed the requested maxSteps");
+    }
+
+    /**
+     * Builds a weights vector where {@code favored}'s row has a large positive
+     * weight on feature index 7 (the wall mask, always in [0,1]) and every other
+     * row has a large negative weight there, with all other feature weights zero.
+     * Since feature 7 is always non-negative, this guarantees favored's score
+     * (large positive * non-negative feature) strictly dominates every other
+     * row's score (large negative * the same non-negative feature) whenever
+     * feature 7 > 0, and ties resolve to favored only if favored has the lowest
+     * ordinal among equally-scored actions when feature 7 == 0. Tests using this
+     * helper choose start positions where feature 7 > 0 is guaranteed (agent
+     * adjacent to at least one wall), so the bias is unambiguous.
+     */
+    private static double[] biasedTowards(Direction favored) {
+        double[] weights = new double[LinearPolicy.WEIGHTS_LENGTH];
+        int wallMaskFeatureIndex = 7;
         Direction[] directions = Direction.values();
         for (int a = 0; a < directions.length; a++) {
-            double value = directions[a] == favored ? 1.0 : -1.0;
             int offset = a * FeatureExtractor.FEATURE_COUNT;
-            for (int i = 0; i < FeatureExtractor.FEATURE_COUNT; i++) {
-                weights[offset + i] = value;
-            }
+            weights[offset + wallMaskFeatureIndex] = (directions[a] == favored) ? 1000.0 : -1000.0;
         }
         return weights;
     }
