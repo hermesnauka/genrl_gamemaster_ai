@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: genrl_gamemaster
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  sim-service-java:
+    build: ./sim-service-java
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  orchestrator-py:
+    build: ./orchestrator-py
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/genrl_gamemaster
+      SIM_SERVICE_URL: http://sim-service-java:8081
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sim-service-java:
+        condition: service_healthy
+
+  gateway-node:
+    build: ./gateway-node
+    environment:
+      ORCHESTRATOR_URL: http://orchestrator-py:8000
+    ports:
+      - "4000:4000"
+    depends_on:
+      - orchestrator-py
+
+  react-ui:
+    build:
+      context: ./react-ui
+      args:
+        VITE_GATEWAY_URL: http://localhost:4000
+    ports:
+      - "8080:80"
+    depends_on:
+      - gateway-node
+
+volumes:
+  pgdata:

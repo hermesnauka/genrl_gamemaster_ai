@@ -6,7 +6,6 @@ import com.genrl.gamemaster.sim.dto.HealthResponse;
 import com.genrl.gamemaster.sim.engine.EvaluationResult;
 import com.genrl.gamemaster.sim.engine.GenomeEvaluator;
 import com.genrl.gamemaster.sim.validation.GenomeValidator;
-import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,8 +34,8 @@ public class EvaluateController {
     }
 
     @PostMapping("/evaluate")
-    public EvaluateResponse evaluate(@Valid @RequestBody EvaluateRequest request) {
-        genomeValidator.validate(request.genome());
+    public EvaluateResponse evaluate(@RequestBody EvaluateRequest request) {
+        genomeValidator.validate(request);
 
         EvaluationResult result = genomeEvaluator.evaluate(request.genome().weights(), request.maxSteps());
 

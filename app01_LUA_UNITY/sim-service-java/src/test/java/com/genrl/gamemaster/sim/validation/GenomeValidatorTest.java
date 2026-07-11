@@ -59,7 +59,7 @@ class GenomeValidatorTest {
 
     @Test
     void rejectsNullGenome() {
-        assertThrows(RuntimeException.class, () -> validator.validate(null));
+        assertThrows(GenomeValidationException.class, () -> validator.validate((GenomeDto) null));
     }
 
     private static void assertContainsIgnoreCase(String haystack, String needle) {

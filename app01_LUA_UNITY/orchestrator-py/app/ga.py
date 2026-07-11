@@ -19,12 +19,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-# Feature vector: [agent_x, agent_y, pellet_dx, pellet_dy, ghost_dx, ghost_dy,
-#                  wall_up, wall_down, wall_left, wall_right] = 10 features
-# times 4 actions (up/down/left/right) = 40 weights. Kept small and fixed so
-# every genome in a run is comparable and sim-service-java's structural
-# validator can check a fixed vector length.
-NUM_FEATURES = 10
+# Feature vector, must match sim-service-java's FeatureExtractor.FEATURE_COUNT
+# exactly (see FeatureExtractor.java): [agent_x, agent_y, pellet_dx, pellet_dy,
+# ghost_dx, ghost_dy, ghost_dist, wall_mask] = 8 features, times 4 actions
+# (up/down/left/right) = 32 weights. Kept small and fixed so every genome in a
+# run is comparable and sim-service-java's structural validator can check a
+# fixed vector length.
+NUM_FEATURES = 8
 NUM_ACTIONS = 4
 GENOME_LENGTH = NUM_FEATURES * NUM_ACTIONS
 
