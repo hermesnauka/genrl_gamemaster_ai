@@ -1,10 +1,15 @@
 """LangGraph StateGraph implementing the evolutionary loop:
 
-  init_population -> evaluate_population -> record_metrics -> check_stagnation
+  init_population -> evaluate_population -> record_metrics
     --(stagnated)--> mutate_via_llm --> select_and_reproduce --> evaluate_population (loop)
     --(not stagnated)--> select_and_reproduce --> evaluate_population (loop)
   until max_generations reached or a genome clears all pellets
   (terminationReason == "pellets_cleared").
+
+  record_metrics updates best_fitness_history and stagnant_count *before*
+  persisting the generation row and before routing, so both the DB record and
+  the mutate_via_llm/select_and_reproduce decision reflect this generation's
+  own result rather than a value left over from the previous generation.
 
 State is a TypedDict threaded through the graph. Per-run live event
 broadcasting (for the SSE endpoint) goes through an in-memory asyncio.Queue
@@ -91,6 +96,12 @@ async def node_record_metrics(state: GraphState) -> GraphState:
     individuals = state["individuals"]
     best_fitness, avg_fitness = ga.summarize_fitness(individuals)
 
+    # Update history/stagnation *before* persisting, so the row we write for
+    # this generation reflects this generation's own stagnant_count rather
+    # than the value left over from the previous generation's check.
+    state["best_fitness_history"].append(best_fitness)
+    _update_stagnant_count(state)
+
     generation_id = await db.insert_generation(
         run_id=state["run_id"],
         generation_number=state["generation_number"],
@@ -114,8 +125,6 @@ async def node_record_metrics(state: GraphState) -> GraphState:
             for ind in individuals
         ],
     )
-
-    state["best_fitness_history"].append(best_fitness)
 
     emit = state.get("emit")
     if emit is not None:
@@ -142,21 +151,15 @@ async def node_record_metrics(state: GraphState) -> GraphState:
     return state
 
 
-async def node_check_stagnation(state: GraphState) -> GraphState:
+def _update_stagnant_count(state: GraphState) -> None:
     history = state["best_fitness_history"]
-    if len(history) > STAGNATION_WINDOW:
-        window = history[-(STAGNATION_WINDOW + 1) :]
-        if max(window[1:]) <= window[0]:
-            state["stagnant_count"] += 1
-        else:
-            state["stagnant_count"] = 0
-    return state
-
-
-def _route_after_stagnation(state: GraphState) -> str:
-    if state["stagnant_count"] >= STAGNATION_WINDOW:
-        return "mutate_via_llm"
-    return "select_and_reproduce"
+    if len(history) < 2:
+        state["stagnant_count"] = 0
+        return
+    if history[-1] <= max(history[:-1]):
+        state["stagnant_count"] += 1
+    else:
+        state["stagnant_count"] = 0
 
 
 async def node_mutate_via_llm(state: GraphState) -> GraphState:
@@ -238,7 +241,11 @@ async def node_select_and_reproduce(state: GraphState) -> GraphState:
 
 
 def _route_after_record_metrics(state: GraphState) -> str:
-    return "done" if state.get("done") else "check_stagnation"
+    if state.get("done"):
+        return "done"
+    if state["stagnant_count"] >= STAGNATION_WINDOW:
+        return "mutate_via_llm"
+    return "select_and_reproduce"
 
 
 def build_graph():
@@ -247,7 +254,6 @@ def build_graph():
     graph.add_node("init_population", node_init_population)
     graph.add_node("evaluate_population", node_evaluate_population)
     graph.add_node("record_metrics", node_record_metrics)
-    graph.add_node("check_stagnation", node_check_stagnation)
     graph.add_node("mutate_via_llm", node_mutate_via_llm)
     graph.add_node("select_and_reproduce", node_select_and_reproduce)
 
@@ -258,13 +264,8 @@ def build_graph():
     graph.add_conditional_edges(
         "record_metrics",
         _route_after_record_metrics,
-        {"done": END, "check_stagnation": "check_stagnation"},
-    )
-
-    graph.add_conditional_edges(
-        "check_stagnation",
-        _route_after_stagnation,
         {
+            "done": END,
             "mutate_via_llm": "mutate_via_llm",
             "select_and_reproduce": "select_and_reproduce",
         },
