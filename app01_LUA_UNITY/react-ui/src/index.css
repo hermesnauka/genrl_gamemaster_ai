@@ -1,0 +1,56 @@
+:root {
+  --navy: #002c5b;
+  --navy-light: #0a3d73;
+  --gold: #b59a57;
+  --gold-light: #d4c08a;
+  --cream: #fcfbfa;
+  --ink: #14213d;
+  --border: #d8cfa8;
+  --danger: #7a1f2b;
+  --ok: #2f5d3a;
+
+  --font-serif: Georgia, "Times New Roman", Times, serif;
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-mono: "Courier New", Courier, monospace;
+
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--cream);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--cream);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: var(--navy);
+  margin: 0 0 0.4em;
+}
+
+table,
+th,
+td,
+input,
+select,
+button {
+  font-family: var(--font-sans);
+}
+
+code {
+  font-family: var(--font-mono);
+}
