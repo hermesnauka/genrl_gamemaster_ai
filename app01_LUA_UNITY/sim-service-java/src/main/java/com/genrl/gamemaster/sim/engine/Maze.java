@@ -18,6 +18,7 @@ public final class Maze {
     public static final int WIDTH = 15;
     public static final int HEIGHT = 11;
 
+
     // 11 rows x 15 cols. Exactly 15 pellets ('.'), 1 agent start ('P'), 2 ghost
     // starts ('G'). Verified reachable from P via BFS (see PLAN notes / generation script).
     private static final String[] LAYOUT = {
@@ -31,7 +32,20 @@ public final class Maze {
         "#. # . # . # .#",
         "#  #   #   #  #",
         "#    .      G #",
-        "###############"
+
+    // // 11 rows x 15 cols
+    // private static final String[] LAYOUT = {
+    //     "###############",
+    //     "#P............#",
+    //     "#.###.###.###.#",
+    //     "#.............#",
+    //     "#.##.#####.##.#",
+    //     "#....#. G#....#",
+    //     "#.##.#####.##.#",
+    //     "#.............#",
+    //     "#.###.###.###.#",
+    //     "#.....G......#",
+    //     "###############"
     };
 
     private final char[][] grid;
