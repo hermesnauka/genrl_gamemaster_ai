@@ -32,7 +32,7 @@ function App() {
   }, []);
 
   const isRunActive =
-    runId !== null && runStatus !== "complete" && runStatus !== "failed";
+    runId !== null && runStatus !== "completed" && runStatus !== "failed";
 
   return (
     <div className="app-shell">

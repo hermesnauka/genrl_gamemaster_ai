@@ -79,7 +79,7 @@ export function useRunSocket(runId: string | null): RunSocketState {
         setLatestLlmEvent(parsed as LlmMutationEvent);
       } else if (parsed.type === "run_complete") {
         const c = parsed as RunEvent & { status?: string };
-        setRunStatus(c.status ?? "complete");
+        setRunStatus(c.status ?? "completed");
       }
     };
 

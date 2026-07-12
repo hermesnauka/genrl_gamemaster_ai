@@ -8,6 +8,19 @@ const ORCHESTRATOR_URL = process.env.ORCHESTRATOR_URL || "http://localhost:8000"
 const app = express();
 app.use(express.json());
 
+// react-ui is served from a different origin/port (nginx, e.g. :18080) than this gateway
+// (e.g. :14000), so the browser enforces CORS on every /api/* fetch from it.
+app.use((req, res, next) => {
+  res.set("Access-Control-Allow-Origin", req.headers.origin || "*");
+  res.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+  res.set("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
+
 // Local health route - does not touch the orchestrator, useful for smoke-testing the
 // gateway process in isolation.
 app.get("/api/health", (_req, res) => {

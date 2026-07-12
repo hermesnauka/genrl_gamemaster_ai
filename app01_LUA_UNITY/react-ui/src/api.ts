@@ -17,13 +17,13 @@ export function getWsUrl(runId: string): string {
 export async function startRun(
   req: StartRunRequest
 ): Promise<StartRunResponse> {
-  const res = await fetch(`${GATEWAY_URL}/api/runs`, {
+  const res = await fetch(`${GATEWAY_URL}/api/v1/runs`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(req),
   });
   if (!res.ok) {
-    throw new Error(`POST /api/runs failed: ${res.status} ${res.statusText}`);
+    throw new Error(`POST /api/v1/runs failed: ${res.status} ${res.statusText}`);
   }
   return (await res.json()) as StartRunResponse;
 }
