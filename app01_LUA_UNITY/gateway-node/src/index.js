@@ -85,6 +85,7 @@ wss.on("connection", (ws, _req, runId) => {
   };
 
   const safeSend = (payload) => {
+    console.log(`[gateway][debug] safeSend called, readyState=${ws.readyState}, payload.type=${payload && payload.type}`);
     if (ws.readyState !== ws.OPEN) return;
     try {
       ws.send(JSON.stringify(payload));
@@ -94,6 +95,12 @@ wss.on("connection", (ws, _req, runId) => {
   };
 
   streamRunEvents(runId, controller.signal, safeSend)
+    .then(() => {
+      // Upstream SSE stream ended on its own (run_complete was already
+      // relayed, or the orchestrator closed it) - this is a normal, expected
+      // completion, not an error.
+      closeAll(1000, "run_complete");
+    })
     .catch((err) => {
       if (controller.signal.aborted) return; // expected on client disconnect / cleanup
       console.error(`[gateway] SSE stream error for run ${runId}:`, err.message);
@@ -101,13 +108,11 @@ wss.on("connection", (ws, _req, runId) => {
         type: "gateway_error",
         message: `orchestrator-py events stream unreachable: ${err.message}`,
       });
-    })
-    .finally(() => {
-      closeAll(1011, "sse_stream_ended");
+      closeAll(1011, "sse_stream_error");
     });
 
-  ws.on("close", () => {
-    console.log(`[gateway] ws client disconnected for run ${runId}`);
+  ws.on("close", (code, reason) => {
+    console.log(`[gateway] ws client disconnected for run ${runId}, code=${code}, reason=${reason}`);
     closeAll();
   });
 
