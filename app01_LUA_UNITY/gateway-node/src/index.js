@@ -85,7 +85,6 @@ wss.on("connection", (ws, _req, runId) => {
   };
 
   const safeSend = (payload) => {
-    console.log(`[gateway][debug] safeSend called, readyState=${ws.readyState}, payload.type=${payload && payload.type}`);
     if (ws.readyState !== ws.OPEN) return;
     try {
       ws.send(JSON.stringify(payload));
@@ -151,14 +150,16 @@ async function streamRunEvents(runId, signal, onEvent) {
       buffer += decoder.decode(value, { stream: true });
 
       // SSE frames are separated by a blank line; each frame may have one or more
-      // "data: ..." lines.
+      // "data: ..." lines. sse-starlette/uvicorn emit CRLF ("\r\n\r\n"), not just LF,
+      // so the boundary/line splits must tolerate an optional "\r" before each "\n".
       let boundary;
-      while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-        const frame = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
+      const frameBoundary = /\r?\n\r?\n/;
+      while ((boundary = buffer.match(frameBoundary)) !== null) {
+        const frame = buffer.slice(0, boundary.index);
+        buffer = buffer.slice(boundary.index + boundary[0].length);
 
         const dataLines = frame
-          .split("\n")
+          .split(/\r?\n/)
           .filter((line) => line.startsWith("data:"))
           .map((line) => line.slice(5).trim());
 
